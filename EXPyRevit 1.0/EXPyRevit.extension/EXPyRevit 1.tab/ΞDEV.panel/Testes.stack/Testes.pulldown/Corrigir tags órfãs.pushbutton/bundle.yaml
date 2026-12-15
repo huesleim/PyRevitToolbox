@@ -1,0 +1,4 @@
+tooltip: |
+  Recoloca as tags de ambiente órfãs da vista atual no ambiente que está no ponto da tag (modelo ou vínculo).
+
+  Rode numa planta de piso. Precisa de pelo menos um vínculo carregado.

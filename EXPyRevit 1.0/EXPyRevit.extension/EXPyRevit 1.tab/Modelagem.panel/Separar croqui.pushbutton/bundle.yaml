@@ -1,0 +1,4 @@
+tooltip: |
+  Separa um piso ou forro com vários contornos em elementos independentes, um por contorno; furos ficam com o contorno que os contém. Mantém tipo, nível e altura.
+
+  Selecione o elemento. Outros parâmetros do original não são copiados.

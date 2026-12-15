@@ -1,0 +1,4 @@
+tooltip: |
+  Renumera as pranchas escolhidas em sequência a partir de um número inicial. Mostra uma prévia e bloqueia números já usados por outras pranchas.
+
+  Os zeros à esquerda do número inicial são mantidos (0001, 0002...).
