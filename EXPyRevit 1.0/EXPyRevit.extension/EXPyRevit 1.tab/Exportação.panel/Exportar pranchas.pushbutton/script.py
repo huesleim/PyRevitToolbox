@@ -1,9 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Exportar pranchas: PDF e/ou DWG das pranchas escolhidas do modelo ativo.
-
-Janela de opções, nomes de arquivo e configuração DWG ficam no lib
-(export_core.py), compartilhados com o Exportar todas.
-"""
 import os
 
 import export_core
@@ -12,9 +7,6 @@ import helpers
 from Autodesk.Revit.DB import Element, FilteredElementCollector, ViewSheet
 from pyrevit import forms, script
 
-# ---------------------------------------------------------------------------- #
-#                                   VARIABLES                                  #
-# ---------------------------------------------------------------------------- #
 
 uidoc = __revit__.ActiveUIDocument
 doc = uidoc.Document
@@ -53,9 +45,6 @@ pdf_settings = window.result
 dwg_settings = export_core.build_dwg_options() if export_dwg else None
 sheets = [name_to_elem[name] for name in selected_elements]
 
-# ---------------------------------------------------------------------------- #
-#                                     MAIN                                     #
-# ---------------------------------------------------------------------------- #
 failed = 0
 try:
     failed = export_core.export_sheets(

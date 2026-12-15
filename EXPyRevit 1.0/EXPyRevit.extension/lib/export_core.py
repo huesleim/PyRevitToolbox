@@ -1,10 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Base de exportação compartilhada (lib/export_core.py).
-
-Extraído do Exportar pranchas: janela de opções PDF, nomes de arquivo e
-configuração DWG. Todas as funções recebem o doc, para servir também aos
-arquivos abertos pelo Exportar todas.
-"""
 import os
 import re
 
@@ -35,7 +29,6 @@ import helpers
 
 XAML_PATH = os.path.join(os.path.dirname(__file__), "export_window.xaml")
 
-# combo name -> (PDFExportOptions property, enum type)
 ENUM_COMBOS = {
     "cmb_paper_format": ("PaperFormat", ExportPaperFormat),
     "cmb_orientation": ("PaperOrientation", PageOrientationType),
@@ -56,18 +49,14 @@ ENUM_DEFAULTS = {
     "cmb_raster_quality": "Presentation",
 }
 
-# enum name -> label shown in the dropdown
 DISPLAY_NAMES = {
     "cmb_paper_format": {"Default": "Usar tamanho da prancha"},
 }
 
-# fields the API ignores when the paper format is "Use sheet size"
 SHEET_SIZE_LOCKED = ("cmb_orientation", "cmb_placement", "cmb_zoom_type")
 
 NAMING_PARTS = [
-   # ("project", "Disciplina (Sigla)", "", ""),
     ("project", "Número do projeto", "-", ""),
-    # ("project", "Etapa", "-", ""),
     ("sheet", BuiltInParameter.SHEET_NUMBER, "-", ""),
     ("sheet", BuiltInParameter.SHEET_NAME, "-", ""),
     ("sheet", BuiltInParameter.SHEET_CURRENT_REVISION, "-", ""),
@@ -77,13 +66,12 @@ NAMING_PARTS = [
 class ExportWindow(forms.WPFWindow):
     def __init__(self, doc):
         forms.WPFWindow.__init__(self, XAML_PATH)
-        self.doc = doc       # doc usado para validar a regra de nomes
-        self.result = None   # PDFExportOptions, set on confirm
-        self.folder = None   # destination folder, set on confirm
+        self.doc = doc
+        self.result = None
+        self.folder = None
 
         self._ready = False
 
-        # fill the enum dropdowns
         for combo_name, (_, enum_type) in ENUM_COMBOS.items():
             combo = getattr(self, combo_name)
             names = list(System.Enum.GetNames(clr.GetClrType(enum_type)))
@@ -97,14 +85,12 @@ class ExportWindow(forms.WPFWindow):
         self.update_page_fields()
 
     def enum_name(self, combo_name):
-        """Selected enum member name (undoes the DISPLAY_NAMES label)."""
         selected = getattr(self, combo_name).SelectedItem
         for name, label in DISPLAY_NAMES.get(combo_name, {}).items():
             if selected == label:
                 return name
         return selected
 
-    # enable/disable dependent fields
     def on_combine_changed(self, sender, args):
         self.txt_filename.IsEnabled = bool(self.chk_combine.IsChecked)
 
@@ -122,7 +108,6 @@ class ExportWindow(forms.WPFWindow):
             return
         use_sheet_size = self.enum_name("cmb_paper_format") == "Default"
         if use_sheet_size and self.cmb_placement.SelectedItem != "Center":
-            # Revit requires Center placement with "Use sheet size"
             self.cmb_placement.SelectedItem = "Center"
         for combo_name in SHEET_SIZE_LOCKED:
             getattr(self, combo_name).IsEnabled = not use_sheet_size
@@ -134,7 +119,6 @@ class ExportWindow(forms.WPFWindow):
             not use_sheet_size and self.cmb_zoom_type.SelectedItem == "Zoom"
         )
 
-    # buttons
     def on_browse(self, sender, args):
         folder = forms.pick_folder(title="Selecione a pasta de destino")
         if folder:
@@ -160,7 +144,7 @@ class ExportWindow(forms.WPFWindow):
         if opts.Combine:
             opts.FileName = self.txt_filename.Text
 
-        opts.OriginOffsetX = offset_x / 304.8  # mm -> ft
+        opts.OriginOffsetX = offset_x / 304.8
         opts.OriginOffsetY = offset_y / 304.8
         opts.ZoomPercentage = zoom
         opts.AlwaysUseRaster = bool(self.chk_always_raster.IsChecked)
@@ -174,7 +158,6 @@ class ExportWindow(forms.WPFWindow):
         opts.StopOnError = bool(self.chk_stop_on_error.IsChecked)
         opts.SetExportInBackground(False)
 
-        # enums: convert the selected name back to the enum member
         for combo_name, (prop, enum_type) in ENUM_COMBOS.items():
             setattr(opts, prop, getattr(enum_type, self.enum_name(combo_name)))
 
@@ -195,22 +178,18 @@ def build_name_string(doc, parts, sheet):
             helpers.log("[{}] Parâmetro não encontrado: {}".format(doc.Title, key))
             return None
         value = param.AsString() or param.AsValueString()
-        if value:  # empty values are skipped, with their prefix and suffix
+        if value:
             pieces.append((prefix if pieces else "") + value + suffix)
     return re.sub(r'[\\/:*?"<>|]', "_", "".join(pieces))
 
 
 def export_sheets(doc, folder, sheets, pdf_settings=None, dwg_settings=None):
-    """Exporta PDF e/ou DWG das pranchas, uma por arquivo. Sem combinar, o nome
-    de cada PDF e DWG vem de build_name_string (o mesmo nos dois formatos).
-    Devolve o número de falhas."""
     failed = 0
 
     if pdf_settings is not None:
         if pdf_settings.Combine:
             doc.Export(folder, List[ElementId]([s.Id for s in sheets]), pdf_settings)
         else:
-            # Combine com uma prancha só: o Revit usa FileName como nome exato
             pdf_settings.Combine = True
             try:
                 for sheet in sheets:
@@ -238,12 +217,6 @@ def export_sheets(doc, folder, sheets, pdf_settings=None, dwg_settings=None):
     return failed
 
 
-# ---------------------------------------------------------------------------- #
-#                               DWG EXPORT CONFIG                              #
-# ---------------------------------------------------------------------------- #
-
-# Padrao de layers ASBEA (antigo ASBEA-EXPORTACAO-DWG.txt), sem as camadas de
-# importacoes especificas de projeto. Colunas separadas por TAB.
 DWG_LAYER_MAPPING = u"""# Revit Export Layers
 # Maps Categories and Subcategories to layer names and color numbers
 # Category <tab> Subcategory <tab> Layer name <tab> Color number <tab>
@@ -668,21 +641,15 @@ DWG_LAYER_FILE = os.path.join(
 
 
 def build_dwg_options():
-    """Configuracao DWG do escritorio, sem depender do setup 'DWG' do arquivo."""
     with open(DWG_LAYER_FILE, "w") as f:
-        f.write(DWG_LAYER_MAPPING)  # so ASCII
+        f.write(DWG_LAYER_MAPPING)
 
     opts = DWGExportOptions()
-    # Camadas
     opts.LayerMapping = DWG_LAYER_FILE
-    # Cores: especificado na vista (True Color)
     opts.Colors = ExportColorMode.TrueColorPerView
-    # Solidos (so vistas 3D): polimalha
     opts.ExportOfSolids = SolidGeometry.Polymesh
-    # Coordenadas e unidades: metro, origem interna
     opts.TargetUnit = ExportUnit.Meter
     opts.SharedCoords = False
-    # Geral
     opts.ExportingAreas = False
     opts.MarkNonplotLayers = True
     opts.NonplotSuffix = "NPLT"
@@ -690,6 +657,6 @@ def build_dwg_options():
     opts.HideReferencePlane = True
     opts.HideUnreferenceViewTags = True
     opts.PreserveCoincidentLines = False
-    opts.MergedViews = True  # vistas nao exportadas como referencias externas
+    opts.MergedViews = True
     opts.FileVersion = ACADVersion.R2018
     return opts

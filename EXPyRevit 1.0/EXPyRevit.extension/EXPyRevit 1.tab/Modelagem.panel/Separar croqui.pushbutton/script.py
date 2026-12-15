@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-
 from Autodesk.Revit.UI.Selection import ObjectType, ISelectionFilter
 from Autodesk.Revit.Exceptions import OperationCanceledException
 from Autodesk.Revit.DB import (
@@ -45,7 +44,6 @@ def pick_element():
 
 
 def get_profile(elem):
-    """Lista de contornos; cada contorno é uma lista de curvas."""
     sketch = doc.GetElement(elem.SketchId)
     return [list(curve_array) for curve_array in sketch.Profile]
 

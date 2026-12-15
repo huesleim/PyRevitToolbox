@@ -4,7 +4,6 @@ from Autodesk.Revit.DB import BuiltInCategory, Transaction, BuiltInParameter, Se
 from pyrevit import forms
 import helpers
 
-# Select elements and declare variables #
 uidoc = __revit__.ActiveUIDocument
 doc = uidoc.Document
 schedule = doc.ActiveView
@@ -13,7 +12,6 @@ body = table.GetSectionData(SectionType.Body)
 t = Transaction(doc, 'Autofill IFC') 
 elements = list(FilteredElementCollector(doc, schedule.Id).ToElements())
 
-# Function to find the appropriate IFC value based on category and text #
 def find_ifc_value(category, text):
     text = text.lower() if text else ''
     mapping = {

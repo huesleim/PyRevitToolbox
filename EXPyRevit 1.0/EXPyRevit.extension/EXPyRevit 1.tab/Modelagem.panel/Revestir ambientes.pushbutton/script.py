@@ -1,7 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Cria uma parede de revestimento ao lado de cada parede (e pilar) que
-delimita os ambientes escolhidos, no modelo "parede cebola", e/ou um piso
-no contorno de cada ambiente."""
 from System.Collections.Generic import List
 from Autodesk.Revit.DB import (
     BuiltInCategory,
@@ -42,20 +39,17 @@ from helpers import log, print_error
 uidoc = __revit__.ActiveUIDocument
 doc = uidoc.Document
 
-# Futuramente vira uma opcao na interface
 INCLUDE_COLUMNS = True
 COLUMN_CATEGORIES = (
     int(BuiltInCategory.OST_Columns),
     int(BuiltInCategory.OST_StructuralColumns),
 )
-DEFAULT_HEIGHT_FT = 280 / 30.48  # 2,80 m
-PROBE_STEP_FT = 3 / 30.48  # 3 cm para testar o lado do ambiente
-# face da parede que fica colada no contorno (parede existente); a Interior fica para o ambiente
+DEFAULT_HEIGHT_FT = 280 / 30.48
+PROBE_STEP_FT = 3 / 30.48
 FACE_ON_BOUNDARY = int(WallLocationLine.FinishFaceExterior)
 
 
 class CladdingFailures(IFailuresPreprocessor):
-    """Avisos: apaga. Erro de uniao: desune. Outro erro: desfaz so esta parede."""
 
     def PreprocessFailures(self, failures_accessor):
         resolved = False
@@ -82,8 +76,6 @@ def wall_transaction(name="Revestimento"):
     return t
 
 
-#### ENTRADAS ####
-
 def room_label(room):
     number = room.Number or ""
     name_param = room.get_Parameter(BuiltInParameter.ROOM_NAME)
@@ -100,7 +92,6 @@ class RoomTagFilter(ISelectionFilter):
 
 
 def pick_room_tags():
-    """Tags já selecionadas; senão pede o clique na vista atual (aceita janela)."""
     preselected = [doc.GetElement(i) for i in uidoc.Selection.GetElementIds()]
     tags = [e for e in preselected if isinstance(e, RoomTag)]
     if tags:
@@ -117,7 +108,6 @@ def pick_room_tags():
 
 
 def pick_rooms(skipped_tags):
-    """Ambientes das tags clicadas, sem repetir. Tags de vínculo ficam de fora."""
     rooms = {}
     for tag in pick_room_tags():
         if tag.IsOrphaned or tag.IsTaggingLink:
@@ -150,7 +140,6 @@ UNCONNECTED_LABEL = "Desconectado (sem nível no topo)"
 
 
 def pick_top_level():
-    """Nivel para vincular o topo, ou None (desconectado). False = cancelado."""
     levels = sorted(FilteredElementCollector(doc).OfClass(Level), key=lambda l: l.ProjectElevation)
     label_to_level = {
         "{} ({})".format(l.Name, format_length(l.ProjectElevation)): l for l in levels
@@ -212,8 +201,6 @@ def floor_thickness(floor_type):
     return param.AsDouble() if param else 0.0
 
 
-#### GEOMETRIA ####
-
 def is_cladding_host(element):
     if isinstance(element, Wall):
         return element.WallType.Kind != WallKind.Curtain
@@ -232,7 +219,6 @@ def midpoint(curve):
 
 
 def room_side(curve, room, z_test):
-    """Normal horizontal do trecho que aponta para dentro do ambiente."""
     mid = midpoint(curve)
     tangent = curve.ComputeDerivatives(0.5, True).BasisX.Normalize()
     normal = XYZ.BasisZ.CrossProduct(tangent).Normalize()
@@ -245,18 +231,13 @@ def room_side(curve, room, z_test):
 
 
 def offset_toward(curve, direction, distance):
-    """Curva paralela a 'distance' do lado de 'direction' (linhas e arcos)."""
     offset = curve.CreateOffset(distance, XYZ.BasisZ)
     if (midpoint(offset) - midpoint(curve)).DotProduct(direction) < 0:
         offset = curve.CreateOffset(-distance, XYZ.BasisZ)
     return offset
 
 
-#### CRIACAO ####
-
 def wall_top(room, top_height, top_level):
-    """Cota do topo a partir do nivel do ambiente. Sem nivel no topo, top_height ja e
-    essa cota; com nivel no topo, top_height e o deslocamento superior a partir dele."""
     if top_level is None:
         return top_height
     return top_level.ProjectElevation + top_height - room.Level.ProjectElevation
@@ -286,23 +267,16 @@ def clad_room(room, wall_type, base_offset, top_height, top_level, summary):
             t = wall_transaction()
             try:
                 t.Start()
-                # criada pelo eixo, ja na posicao final: face externa no contorno,
-                # espessura toda para dentro do ambiente
                 wall = Wall.Create(
                     doc, axis, wall_type.Id, room.LevelId,
                     unconnected_height, base_offset, False, False,
                 )
                 if top_level is not None:
-                    # topo no nivel escolhido, com o deslocamento superior digitado
                     wall.get_Parameter(BuiltInParameter.WALL_HEIGHT_TYPE).Set(top_level.Id)
                     wall.get_Parameter(BuiltInParameter.WALL_TOP_OFFSET).Set(top_height)
-                doc.Regenerate()  # Orientation precisa da geometria gerada
-                # Orientation aponta para o lado externo, que deve ficar na parede existente.
-                # Com a linha no eixo, o Flip so troca os lados, nao move a parede.
+                doc.Regenerate()
                 if wall.Orientation.DotProduct(inward) > 0:
                     wall.Flip()
-                # linha de localizacao vai para a face externa (no contorno); trocar o
-                # parametro nao move a parede
                 wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM).Set(FACE_ON_BOUNDARY)
                 try:
                     JoinGeometryUtils.JoinGeometry(doc, wall, host)
@@ -320,8 +294,6 @@ def clad_room(room, wall_type, base_offset, top_height, top_level, summary):
 
 
 def floor_loops(room):
-    """Contorno de acabamento (face da parede existente, sem o vão da porta).
-    Lido antes de criar as paredes de revestimento, que delimitam o ambiente."""
     options = SpatialElementBoundaryOptions()
     options.SpatialElementBoundaryLocation = SpatialElementBoundaryLocation.Finish
     level_z = room.Level.ProjectElevation
@@ -335,7 +307,6 @@ def floor_loops(room):
 
 
 def floor_room(room, floor_type, top_offset, summary):
-    """Piso no contorno do ambiente; topo a 'top_offset' do nível do ambiente."""
     t = wall_transaction("Piso")
     try:
         t.Start()
@@ -351,8 +322,6 @@ def floor_room(room, floor_type, top_offset, summary):
         summary["floor_failed"] += 1
         print_error("Falha ao criar piso em {}".format(room_label(room)))
 
-
-#### MAIN ####
 
 result = forms.CommandSwitchWindow.show(
     ["Revestir"],
@@ -422,11 +391,10 @@ if do_floor:
         script.exit()
 
 summary = {"created": 0, "skipped": 0, "failed": 0, "floors": 0, "floor_failed": 0}
-group = TransactionGroup(doc, "Revestir ambientes")  # um unico Ctrl+Z
+group = TransactionGroup(doc, "Revestir ambientes")
 
 try:
     group.Start()
-    # pisos primeiro: o contorno é lido antes das paredes de revestimento existirem
     if do_floor:
         for room in rooms:
             floor_room(room, floor_type, floor_top, summary)

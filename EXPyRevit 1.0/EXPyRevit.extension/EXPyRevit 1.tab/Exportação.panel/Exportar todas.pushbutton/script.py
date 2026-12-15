@@ -1,10 +1,4 @@
 # -*- coding: utf-8 -*-
-"""Exportar todas: Exportar pranchas (base) + fila de vínculos.
-
-Exporta as pranchas do modelo ativo (implantação) e de cada vínculo de
-primeiro nível (pavimentos, edículas). Entram as pranchas com número de 4
-dígitos (SHEET_NUMBER_PATTERN), sem abrir os arquivos duas vezes.
-"""
 import os
 import re
 
@@ -14,16 +8,9 @@ import export_core
 from Autodesk.Revit.DB import FilteredElementCollector, ViewSheet
 from pyrevit import forms, script
 
-# ---------------------------------------------------------------------------- #
-#                                 PLACEHOLDERS                                 #
-# ---------------------------------------------------------------------------- #
 
-# Padrão de numeração das pranchas exportáveis: 4 dígitos (0000, 0001...)
 SHEET_NUMBER_PATTERN = r"^\d{4}$"
 
-# ---------------------------------------------------------------------------- #
-#                                   FUNCTIONS                                  #
-# ---------------------------------------------------------------------------- #
 
 def pick_sheets(target_doc):
     pattern = re.compile(SHEET_NUMBER_PATTERN)
@@ -38,7 +25,6 @@ def pick_sheets(target_doc):
 
 
 def export_doc(target_doc):
-    """Função principal executada no modelo ativo e em cada vínculo aberto."""
     title = target_doc.Title
     sheets = pick_sheets(target_doc)
     if not sheets:
@@ -59,9 +45,6 @@ def export_doc(target_doc):
     summary[title] = len(sheets)
     helpers.log("[{}] {} prancha(s) exportada(s), {} falha(s)".format(title, len(sheets), failed))
 
-# ---------------------------------------------------------------------------- #
-#                                   VARIABLES                                  #
-# ---------------------------------------------------------------------------- #
 
 uidoc = __revit__.ActiveUIDocument
 doc = uidoc.Document
@@ -89,9 +72,6 @@ base_folder = window.folder
 
 dwg_settings = export_core.build_dwg_options() if export_dwg else None
 
-# ---------------------------------------------------------------------------- #
-#                                     MAIN                                     #
-# ---------------------------------------------------------------------------- #
 
 links = helpers.collect_valid_links(doc)
 unloaded = []

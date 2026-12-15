@@ -35,7 +35,6 @@ def pick_sheets(all_sheets):
 
 
 def ask_starting_number():
-    """Retorna apenas os dígitos digitados, None se cancelado."""
     while True:
         typed = forms.ask_for_string(prompt="Número inicial.", default="0001")
         if not typed:
@@ -53,7 +52,6 @@ def build_targets(sheets, starting_number):
 
 
 def find_conflicts(targets, sheets, all_sheets):
-    """Pranchas fora da seleção que já usam algum número de destino."""
     selected_ids = set(s.Id for s in sheets)
     taken = {s.SheetNumber: s for s in all_sheets if s.Id not in selected_ids}
     return [taken[n] for n in targets if n in taken]
@@ -71,10 +69,8 @@ def renumber(sheets, targets):
     t = Transaction(doc, "Renumerar pranchas")
     t.Start()
     try:
-        # 1a passada: números temporários liberam os números atuais da seleção
         for sheet in sheets:
             sheet.SheetNumber = "TMP-{}".format(sheet.Id)
-        # 2a passada: números finais
         for sheet, number in zip(sheets, targets):
             sheet.SheetNumber = number
         t.Commit()

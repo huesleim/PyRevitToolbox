@@ -16,8 +16,6 @@ from Autodesk.Revit.DB import (
 )
 
 
-#### LOGGING ####
-
 def log(message):
     timestamp = datetime.now().strftime("%H:%M:%S")
     print("[{}] {}".format(timestamp, message))
@@ -48,8 +46,6 @@ def print_summary(
         log(skipped_msg.format(", ".join(skipped_keys)))
     log("==================")
 
-
-#### FILE QUEUEING ####
 
 class VisitQueue(object):
     def __init__(self):
@@ -84,7 +80,6 @@ def path_key(model_path):
     return ModelPathUtils.ConvertModelPathToUserVisiblePath(model_path).upper()
 
 def doc_path_key(doc):
-    """Chave de um documento aberto, no mesmo formato das chaves da fila."""
     if doc.IsWorkshared:
         return path_key(doc.GetWorksharingCentralModelPath())
     if doc.PathName:
@@ -155,7 +150,6 @@ def visit_file(app, entry, main_function, discover=None):
     return new_entries
 
 def unload_links(links):
-    """Descarrega uma lista de RevitLinkType e devolve os que foram descarregados."""
     unloaded = []
     for link in links:
         name = Element.Name.GetValue(link)
@@ -172,7 +166,6 @@ def process_queue(app, queue, main_function, discover=None):
         queue.add(new_entries)
 
 def reload_links(links):
-    """Recarrega uma lista de RevitLinkType (ex.: a lista 'unloaded')."""
     for link in links:
         name = Element.Name.GetValue(link)
         try:
@@ -181,8 +174,6 @@ def reload_links(links):
         except Exception:
             print_error("Falha ao recarregar '{}'".format(name))
 
-
-### USER PROMPTING ###
 
 def pick_elements(doc, element_class, prompt):
     elements = FilteredElementCollector(doc).OfClass(element_class).ToElements()

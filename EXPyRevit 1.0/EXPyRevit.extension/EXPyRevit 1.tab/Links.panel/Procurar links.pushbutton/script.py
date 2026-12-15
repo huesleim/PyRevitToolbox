@@ -11,11 +11,9 @@ FOLDER_BLACKLIST = ('obsoleto', 'backup', 'limpo', 'explodido')
 uidoc = __revit__.ActiveUIDocument
 doc = uidoc.Document
 
-# "V018-ARQ-AP-MD3D-..." -> os 2 digitos da fase ("AP", "EX") ficam sempre aqui
 PHASE_START, PHASE_END = 9, 11
 
 def phase_free_key(filename):
-    """Nome do arquivo sem os 2 digitos de fase, para casar AP com EX."""
     name = filename.lower()
     if len(name) > PHASE_END and name[PHASE_START - 1] == '-' and name[PHASE_END] == '-':
         return name[:PHASE_START] + name[PHASE_END:]
@@ -34,22 +32,19 @@ def walk_folder(folder):
     return files_path, files_by_key
 
 def reload_link(link, files_path, files_by_key):
-    """Recarrega um vinculo. Devolve (situacao, detalhe)."""
     name = Element.Name.GetValue(link)
     full_path = files_path.get(name.lower())
     if not full_path:
-        # mesmo nome com outra fase (ex.: AP no lugar de EX)
         candidates = files_by_key.get(phase_free_key(name), set())
         if len(candidates) == 1:
             full_path = next(iter(candidates))
             log('{}: usando {} (fase diferente)'.format(name, os.path.basename(full_path)))
         elif len(candidates) > 1:
-            link.Reload()  # nao escolhe entre os arquivos: recarrega do caminho atual
+            link.Reload()
             return 'ambiguous', ', '.join(sorted(candidates))
     if full_path:
         link.LoadFrom(ModelPathUtils.ConvertUserVisiblePathToModelPath(full_path), None)
         return 'found', full_path
-    # sem arquivo na pasta: nao recarrega
     return 'notfound', 'NENHUM RVT ENCONTRADO PARA ESSE LINK'
 
 
@@ -76,7 +71,7 @@ try:
     log('Pasta selecionada: {}'.format(folder))
 
     files_path, files_by_key = walk_folder(folder)
-    links = helpers.collect_valid_links(doc)  # sem aninhados e sem instancia
+    links = helpers.collect_valid_links(doc)
     results = []
 
     for link in links:

@@ -18,14 +18,14 @@ from Autodesk.Revit.DB import (
     XYZ,
 )
 
-RAY_HEIGHT = 3.0    # pés acima do ponto sondado (origem do raio)
-BOX_BELOW = 5.0     # pés abaixo da tag mais baixa (caixa de corte da vista auxiliar)
-BOX_ABOVE = 10.0    # pés acima da tag mais alta
-BOX_MARGIN = 50.0   # folga XY em volta das tags
-PROBE_STEPS = 20    # passos do ponto da tag até o ponto do ambiente
-MAX_SKIPPED = 20    # ambientes pulados listados no aviso final
-GAP_PAPER_MM = 1.5  # folga entre a tag e a cota, em mm de papel (igual em qualquer escala)
-CALIBRATION_MM = 50.0  # mm de papel: texto da cota provisória acima da seta (medição do texto)
+RAY_HEIGHT = 3.0
+BOX_BELOW = 5.0
+BOX_ABOVE = 10.0
+BOX_MARGIN = 50.0
+PROBE_STEPS = 20
+MAX_SKIPPED = 20
+GAP_PAPER_MM = 1.5
+CALIBRATION_MM = 50.0
 
 
 def resolve_helper_view(doc, tags_data):
@@ -35,7 +35,6 @@ def resolve_helper_view(doc, tags_data):
     )
     helper_view = View3D.CreateIsometric(doc, view3d_type.Id)
 
-    # Caixa de corte: só o pavimento da vista, para o raio não enxergar a torre inteira
     points = [data["location"] for data in tags_data.values()]
     box = BoundingBoxXYZ()
     box.Min = XYZ(
@@ -91,7 +90,6 @@ def resolve_tagged_rooms(existing_room_tags):
 
 
 def view_extents(bbox):
-    """(min, max) da caixa na horizontal e na vertical da vista."""
     right = currentview.RightDirection
     up = currentview.UpDirection
     corners = [XYZ(x, y, 0) for x in (bbox.Min.X, bbox.Max.X) for y in (bbox.Min.Y, bbox.Max.Y)]
@@ -101,7 +99,6 @@ def view_extents(bbox):
 
 
 def bottom_center(extents, z):
-    """Ponto no centro horizontal e na borda de baixo da caixa."""
     min_r, max_r, min_u, _ = extents
     p = currentview.RightDirection * ((min_r + max_r) / 2) + currentview.UpDirection * min_u
     return XYZ(p.X, p.Y, z)
@@ -112,9 +109,6 @@ def resolve_gap():
 
 
 def overlap_shift(spot_elevation, data, gap):
-    """(dr, du_centered, du): dr centraliza a caixa da cota no centro horizontal
-    da tag; du_centered e du descem (negativo, direção 'up' da vista) para a
-    caixa ficar a 'gap' abaixo da caixa inteira da tag, com e sem centralizar."""
     doc.Regenerate()
     bbox = spot_elevation.get_BoundingBox(currentview)
     if bbox is None:
@@ -126,7 +120,6 @@ def overlap_shift(spot_elevation, data, gap):
 
 
 def drop_shift(extents, data, gap, dr):
-    """Quanto descer a caixa (deslocada 'dr' na horizontal) para não sobrepor a tag. 0 se não sobrepõe."""
     tag_min_r, tag_max_r, tag_min_u, tag_max_u = data["tag_extents"]
     min_r, max_r, min_u, max_u = extents
     overlaps = (
@@ -145,7 +138,6 @@ def in_room(data, point):
 
 
 def find_probe_point(data):
-    """Ponto da tag se estiver dentro do ambiente; senão anda em direção ao ponto do ambiente."""
     tag_point = data["location"]
     if in_room(data, tag_point):
         return tag_point
@@ -184,12 +176,10 @@ def resolve_reference(tags_data, helper_view, offset):
             data["skip"] = "nenhum ponto dentro do ambiente"
             continue
 
-        # Ponto padrão: logo abaixo da tag. Sem linha de chamada se cair no piso do ambiente.
         below = data["anchor"] - up * offset
         data["below"] = below
         if in_room(data, below):
             data["reference"] = cast_down(intersector, below)
-        # Piso no ponto do ambiente: origem da linha de chamada, se precisar
         data["probe_reference"] = cast_down(intersector, probe)
         if not data.get("reference") and not data["probe_reference"]:
             data["skip"] = "sem piso abaixo"
@@ -198,7 +188,6 @@ def resolve_reference(tags_data, helper_view, offset):
 
 
 def new_spot(reference, origin, text_point, gap):
-    """Cota sem linha de chamada em 'origin', ou com chamada até 'text_point'."""
     if text_point is None:
         spot_elevation = doc.Create.NewSpotElevation(
             currentview, reference, origin, origin, origin, origin, False
@@ -208,22 +197,17 @@ def new_spot(reference, origin, text_point, gap):
         spot_elevation = doc.Create.NewSpotElevation(
             currentview, reference, origin, text_point, end, origin, True
         )
-    new_id = spot_elevation.ChangeTypeId(selected_type.Id)  # o id pode mudar
+    new_id = spot_elevation.ChangeTypeId(selected_type.Id)
     return doc.GetElement(new_id) or spot_elevation
 
 
 def place_without_leader(data, intersector, gap):
-    """Cota no ponto padrão; se sobrepõe a tag, recria mais abaixo.
-    Retorna False se o ponto deslocado sair do ambiente (vira linha de chamada)."""
     reference = data["reference"]
     spot_elevation = new_spot(reference, reference.GlobalPoint, None, gap)
     dr, du_centered, du = overlap_shift(spot_elevation, data, gap)
     if abs(dr) < 1e-6 and du_centered == 0.0:
         return True
 
-    # Cota sem chamada não pode ser movida (sai da referência): apaga e recria.
-    # Tenta o ponto centralizado; fora do ambiente, o ponto sem centralizar.
-    # O piso é procurado no ponto final.
     origin = reference.GlobalPoint
     right = currentview.RightDirection
     up = currentview.UpDirection
@@ -238,9 +222,6 @@ def place_without_leader(data, intersector, gap):
 
 
 def measure_leader_text(reference, gap):
-    """Distância da ponta da chamada até o topo do texto (direção 'up' da vista),
-    lida numa cota provisória com o texto bem acima da seta. A caixa da cota com
-    chamada inclui a linha até a seta, por isso o texto é medido assim."""
     up = currentview.UpDirection
     origin = reference.GlobalPoint
     text_point = origin + up * (CALIBRATION_MM / 304.8 * currentview.Scale)
@@ -254,13 +235,11 @@ def measure_leader_text(reference, gap):
 
 
 def place_with_leader(data, text_top, gap):
-    """Seta no piso do ambiente; texto abaixo da caixa inteira da tag."""
     up = currentview.UpDirection
     reference = data["probe_reference"]
     origin = reference.GlobalPoint
     below = data["below"]
     text_point = XYZ(below.X, below.Y, origin.Z)
-    # desce (só para baixo) até o topo do texto ficar a 'gap' abaixo da tag
     du = (data["tag_extents"][2] - gap - text_top) - text_point.DotProduct(up)
     if du < 0:
         text_point = text_point + up * du
@@ -269,7 +248,7 @@ def place_with_leader(data, text_top, gap):
 
 def create_elevations(tags_data, intersector, gap):
     created, with_leader, skipped = 0, 0, []
-    text_top = None  # medido uma vez, na primeira cota com chamada
+    text_top = None
     for data in tags_data.values():
         if "skip" in data:
             skipped.append("{} ({})".format(data["room"], data["skip"]))
@@ -333,7 +312,7 @@ try:
     msg = create_elevations(tags_data, intersector, offset)
     doc.Delete(helper_view.Id)
     t.Commit()
-    forms.alert(msg)  # depois do commit
+    forms.alert(msg)
 
 except Exception:
     helpers.print_error("Falha ao cotar níveis")
