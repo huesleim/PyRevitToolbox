@@ -1,0 +1,4 @@
+tooltip: |
+  Cria cotas de nível no piso de cada ambiente com tag na vista atual. Sem espaço abaixo da tag, a cota sai com linha de chamada.
+
+  Rode na planta com as tags de ambiente e escolha o tipo de cota.

@@ -1,0 +1,4 @@
+tooltip: |
+  Cria paredes de revestimento e/ou piso nos ambientes escolhidos (clique nas tags de ambiente da vista atual).
+
+  Paredes: tipo de parede básica, deslocamento da base e topo (altura a partir do nível da base, ou nível do topo com deslocamento superior). Piso: tipo e elevação do topo em relação ao nível do ambiente; vai até a face da parede existente, sem entrar no vão da porta. Um Ctrl+Z desfaz tudo.

@@ -2,7 +2,12 @@
 
 py -m pip install -r requirements.txt
 
-py -m PyInstaller --onedir --noconsole --name DWGMerger main_gui.py
+rem guarda a pasta ODAFileConverter copiada a mao (o PyInstaller apaga dist\DWGMerger)
+if exist dist\DWGMerger\ODAFileConverter move dist\DWGMerger\ODAFileConverter oda_backup >nul
+
+py -m PyInstaller --noconfirm --onedir --noconsole --name DWGMerger main_gui.py
+
+if exist oda_backup move oda_backup dist\DWGMerger\ODAFileConverter >nul
 
 echo.
 echo Build finished: dist\DWGMerger\

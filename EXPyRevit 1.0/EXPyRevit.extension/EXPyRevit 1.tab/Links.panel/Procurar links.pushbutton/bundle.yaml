@@ -1,0 +1,4 @@
+tooltip: |
+  Religa os vínculos procurando os .rvt pelo nome numa pasta e subpastas. Aceita o mesmo arquivo em outra fase (AP/EX) e ignora pastas de obsoletos, backup, limpos e explodidos.
+
+  Escolha a pasta raiz do projeto.

@@ -9,7 +9,7 @@ from typing import Callable, Optional
 import ezdxf
 
 from . import convert
-from .flatten import flatten_document
+from .flatten import TARGET_UNITS, flatten_document, mm_factor
 
 ProgressCallback = Optional[Callable[[int, int, str], None]]
 
@@ -50,7 +50,7 @@ def merge_folder(
     if not source_files:
         raise FileNotFoundError(f"No .dwg files found in {input_folder}")
 
-    target_doc = ezdxf.new(convert.DXF_VERSION)
+    target_doc = ezdxf.new(convert.DXF_VERSION, units=TARGET_UNITS)
 
     with tempfile.TemporaryDirectory(prefix="dwg_merger_") as tmp:
         tmp_dir = Path(tmp)
@@ -62,6 +62,10 @@ def merge_folder(
             tmp_dxf = tmp_dir / f"{dwg_path.stem}.dxf"
             convert.dwg_to_dxf(dwg_path, tmp_dxf)
             source_doc = ezdxf.readfile(tmp_dxf)
+            if i == 1:
+                # Linetype patterns stay in source units: scale them with the geometry.
+                ltscale = source_doc.header.get("$LTSCALE", 1.0) or 1.0
+                target_doc.header["$LTSCALE"] = ltscale * mm_factor(source_doc)
             flatten_document(source_doc, target_doc, sheet_base_name=dwg_path.stem)
 
         if "Layout1" in target_doc.layouts.names() and len(target_doc.layouts.names()) > 2:

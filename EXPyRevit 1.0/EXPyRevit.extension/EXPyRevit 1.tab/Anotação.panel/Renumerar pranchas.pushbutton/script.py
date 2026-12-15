@@ -112,6 +112,6 @@ while True:
 
 try:
     renumber(sheets, targets)
-    helpers.log("{} pranchas renumeradas.".format(len(sheets)))
+    forms.alert("{} pranchas renumeradas.".format(len(sheets)))
 except Exception:
     helpers.print_error("Falha ao renumerar pranchas")

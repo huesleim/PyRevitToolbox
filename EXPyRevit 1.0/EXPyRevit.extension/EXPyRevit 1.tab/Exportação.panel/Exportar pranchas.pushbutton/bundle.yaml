@@ -1,0 +1,4 @@
+tooltip: |
+  Exporta as pranchas escolhidas em PDF e/ou DWG (layers ASBEA, metro, AutoCAD 2018). Nome do arquivo: número do projeto, número, nome e revisão da prancha.
+
+  Escolha as pranchas, os formatos, as opções de PDF e a pasta de destino.

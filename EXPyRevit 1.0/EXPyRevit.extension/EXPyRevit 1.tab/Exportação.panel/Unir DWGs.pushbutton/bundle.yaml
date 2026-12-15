@@ -1,0 +1,4 @@
+tooltip: |
+  Abre o DWG Merger: junta os DWGs de uma pasta num único arquivo, um layout por prancha, com o conteúdo das viewports no espaço papel em milímetros.
+
+  Deixe na pasta só os DWGs a unir (tire o arquivo unido de rodadas anteriores).
