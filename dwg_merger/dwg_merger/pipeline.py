@@ -40,15 +40,15 @@ def merge_folder(
     convert.configure_bundled_converter()
     if not convert.is_available():
         raise ConverterNotFoundError(
-            "ODA File Converter was not found. Expected it bundled next to "
-            "this app in an 'ODAFileConverter' folder, or installed system-wide."
+            "ODA File Converter não encontrado. Ele deve estar na pasta "
+            "'ODAFileConverter' ao lado do programa, ou instalado no computador."
         )
 
     input_folder = Path(input_folder)
     output_dwg_path = Path(output_dwg_path)
     source_files = find_source_dwgs(input_folder)
     if not source_files:
-        raise FileNotFoundError(f"No .dwg files found in {input_folder}")
+        raise FileNotFoundError(f"Nenhum arquivo .dwg encontrado em {input_folder}")
 
     target_doc = ezdxf.new(convert.DXF_VERSION, units=TARGET_UNITS)
 

@@ -4,6 +4,7 @@ from Autodesk.Revit.DB import (
     BuiltInParameter,
     Element,
     FilteredElementCollector,
+    Material,
     Transaction,
 )
 from pyrevit import forms, script
@@ -22,14 +23,31 @@ CATEGORIES = [
 
 
 def type_label(elem_type):
+    if isinstance(elem_type, Material):
+        return "Material: {}".format(elem_type.Name)
     return "{}: {}".format(elem_type.FamilyName, Element.Name.GetValue(elem_type))
 
 
 def get_type_mark(elem_type):
-    param = elem_type.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK)
-    if param is None:
-        param = elem_type.get_Parameter(BuiltInParameter.WINDOW_TYPE_ID)
-    return param.AsString() if param else None
+    if isinstance(elem_type, Material):
+        param = elem_type.get_Parameter(BuiltInParameter.ALL_MODEL_MARK)
+    else:
+        param = elem_type.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK)
+        if param is None:
+            param = elem_type.get_Parameter(BuiltInParameter.WINDOW_TYPE_ID)
+    value = param.AsString() if param else None
+    return value.strip() if value else None
+
+
+def collect_types(doc, category):
+    if category == BuiltInCategory.OST_Materials:
+        return FilteredElementCollector(doc).OfClass(Material).ToElements()
+    return (
+        FilteredElementCollector(doc)
+        .OfCategory(category)
+        .WhereElementIsElementType()
+        .ToElements()
+    )
 
 
 def copy_type_mark_to_keynote(doc, update_log, skipped_log):
@@ -40,12 +58,7 @@ def copy_type_mark_to_keynote(doc, update_log, skipped_log):
         local_skips = {}
 
         for category, label in CATEGORIES:
-            types = (
-                FilteredElementCollector(doc)
-                .OfCategory(category)
-                .WhereElementIsElementType()
-                .ToElements()
-            )
+            types = collect_types(doc, category)
             changed = same = empty = blocked = 0
 
             for elem_type in types:
@@ -103,9 +116,14 @@ doc = uidoc.Document
 app = __revit__.Application
 
 if not forms.alert(
-    "A marca de tipo sera copiada para a nota-chave dos tipos de pisos, paredes, "
-    "portas e janelas neste arquivo e em todos os vinculos (que serao abertos, "
-    "salvos e fechados).\n\nProsseguir?",
+    "ATENÇÃO: esta ferramenta altera ESTE ARQUIVO E TODOS OS VÍNCULOS.\n\n"
+    "O que muda:\n"
+    "- Pisos, paredes, portas, janelas e peças hidrossanitárias: a Nota-chave do tipo "
+    "recebe a Marca de tipo.\n"
+    "- Materiais: a Nota-chave recebe a Marca do material.\n"
+    "Se a Nota-chave já tiver outro valor, ele será substituído. Marca vazia não altera nada.\n\n"
+    "Os vínculos são abertos, salvos e fechados. Não dá para desfazer neles com Ctrl+Z.\n\n"
+    "Continuar?",
     yes=True,
     no=True,
 ):

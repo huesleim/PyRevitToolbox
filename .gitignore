@@ -14,3 +14,6 @@ dwg_merger/test_files/
 # Python cache
 __pycache__/
 *.pyc
+
+# Modelos Revit/DWG de teste: ficam so no computador
+test_input/

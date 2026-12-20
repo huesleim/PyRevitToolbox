@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 from Autodesk.Revit.DB import (
     BuiltInParameter,
+    Element,
     ElementId,
     ExternalResourceReference,
     ExternalResourceTypes,
@@ -55,7 +56,26 @@ def get_keynote_value(elem, doc):
     return value, type_param
 
 
-def update_descriptions(doc, keynote_lookup, update_log, skipped_log):
+def copy_keynote_to_type_mark(type_elem, keynote_value, doc, mark_log):
+    param = type_elem.get_Parameter(BuiltInParameter.ALL_MODEL_TYPE_MARK)
+    if param is None:
+        param = type_elem.get_Parameter(BuiltInParameter.WINDOW_TYPE_ID)
+    label = "{}: {}".format(type_elem.FamilyName, Element.Name.GetValue(type_elem))
+    if param is None or param.IsReadOnly:
+        mark_log["blocked"].append("[{}] {}".format(doc.Title, label))
+        return
+    old_mark = param.AsString() or ""
+    if old_mark == keynote_value:
+        return
+    param.Set(keynote_value)
+    mark_log["updated"] += 1
+    if old_mark.strip():
+        mark_log["replaced"].append(
+            "[{}] {}: '{}' -> '{}'".format(doc.Title, label, old_mark, keynote_value)
+        )
+
+
+def update_descriptions(doc, keynote_lookup, update_log, skipped_log, mark_log):
     existing = next(
         (
             s
@@ -91,19 +111,21 @@ def update_descriptions(doc, keynote_lookup, update_log, skipped_log):
         local_updates = {}
         local_skips = {}
 
+        local_marks = {"updated": 0, "replaced": [], "blocked": []}
+        seen = set()
         for elem in elements:
+            type_id = elem.GetTypeId()
+            if type_id == ElementId.InvalidElementId or type_id.IntegerValue in seen:
+                continue
+            seen.add(type_id.IntegerValue)
+
             keynote_value, _ = get_keynote_value(elem, doc)
-            if not keynote_value:
+            if not keynote_value or not keynote_value.strip():
                 continue
 
             description_value = keynote_lookup.get(keynote_value)
-
-            type_id = elem.GetTypeId()
-            if type_id == ElementId.InvalidElementId:
-                local_skips.setdefault(keynote_value, []).append(doc.Title)
-                continue
-
             type_elem = doc.GetElement(type_id)
+            copy_keynote_to_type_mark(type_elem, keynote_value, doc, local_marks)
             description_param = type_elem.get_Parameter(
                 BuiltInParameter.ALL_MODEL_DESCRIPTION
             )
@@ -120,10 +142,16 @@ def update_descriptions(doc, keynote_lookup, update_log, skipped_log):
 
         t.Commit()
         log(
-            "[{}] Tabela '{}' processada, {} elementos atualizados".format(
-                doc.Title, schedule.Name, len(local_updates)
+            "[{}] Tabela '{}' processada, {} elementos atualizados, "
+            "{} marcas de tipo atualizadas, {} bloqueadas".format(
+                doc.Title, schedule.Name, len(local_updates),
+                local_marks["updated"], len(local_marks["blocked"]),
             )
         )
+
+        mark_log["updated"] += local_marks["updated"]
+        mark_log["replaced"].extend(local_marks["replaced"])
+        mark_log["blocked"].extend(local_marks["blocked"])
 
         for key, files in local_updates.items():
             update_log.setdefault(key, []).extend(files)
@@ -150,27 +178,31 @@ def discover_links(opened_doc):
 def process_document(target_doc):
     keynote_table = reload_keynote_table(target_doc, keynote_file_ref)
     keynote_lookup = build_keynote_lookup(keynote_table)
-    update_descriptions(target_doc, keynote_lookup, update_log, skipped_log)
+    update_descriptions(target_doc, keynote_lookup, update_log, skipped_log, mark_log)
 
 
 uidoc = __revit__.ActiveUIDocument
 doc = uidoc.Document
 app = __revit__.Application
 
+if not forms.alert(
+    "ATENÇÃO: esta ferramenta altera ESTE ARQUIVO E TODOS OS VÍNCULOS.\n\n"
+    "O que muda nos tipos que têm nota-chave:\n"
+    "- Descrição: recebe o texto da nota-chave na tabela.\n"
+    "- Marca de tipo: recebe o código da nota-chave. Se já tiver outro valor, "
+    "ele será substituído.\n\n"
+    "Os vínculos são abertos, salvos e fechados. Não dá para desfazer neles com Ctrl+Z.\n\n"
+    "Continuar e escolher a tabela de notas-chave?",
+    yes=True,
+    no=True,
+):
+    script.exit()
+
 keynote_file = forms.pick_file(
     file_ext="txt", title="Selecione o arquivo da tabela de nota-chave"
 )
 if not keynote_file:
     forms.alert("Nenhum arquivo de tabela de nota-chave selecionado.", exitscript=True)
-
-if not forms.alert(
-    "A tabela de nota-chave sera recarregada e as descricoes atualizadas neste "
-    "arquivo e em todos os vinculos (que serao abertos, salvos e fechados).\n\n"
-    "Prosseguir?",
-    yes=True,
-    no=True,
-):
-    script.exit()
 
 model_path = ModelPathUtils.ConvertUserVisiblePathToModelPath(keynote_file)
 keynote_file_ref = ExternalResourceReference.CreateLocalResource(
@@ -184,6 +216,7 @@ log("Iniciando")
 
 update_log = {}
 skipped_log = {}
+mark_log = {"updated": 0, "replaced": [], "blocked": []}
 unloaded = []
 try:
     queue = helpers.VisitQueue()
@@ -198,7 +231,18 @@ try:
     helpers.process_queue(app, queue, process_document, discover=discover_links)
 
     helpers.print_summary(update_log, skipped_log)
-    forms.alert("{} nota(s)-chave atualizada(s). Detalhes na janela de saída.".format(len(update_log)))
+    if mark_log["replaced"]:
+        log("Marcas de tipo que nao estavam vazias e foram trocadas:")
+        for line in mark_log["replaced"]:
+            log("  " + line)
+    if mark_log["blocked"]:
+        log("Marcas de tipo bloqueadas (nao modificadas): {}".format(", ".join(mark_log["blocked"])))
+    forms.alert(
+        "{} nota(s)-chave atualizada(s).\n{} marca(s) de tipo atualizada(s), {} que nao estavam vazias."
+        "\nDetalhes na janela de saída.".format(
+            len(update_log), mark_log["updated"], len(mark_log["replaced"])
+        )
+    )
 except Exception:
     print_error("Falha geral no script")
 finally:

@@ -1,0 +1,4 @@
+tooltip: |
+  Exporta em PDF e/ou DWG todas as pranchas com número de 4 dígitos (0000, 0001...) do arquivo aberto e de todos os vínculos (pavimentos, edículas). Cada arquivo vai para uma subpasta com o nome do modelo.
+
+  Escolha os formatos, as opções de PDF e a pasta de destino. Os vínculos são descarregados durante a exportação e recarregados no fim.

@@ -5,15 +5,20 @@ from Autodesk.Revit.DB import (
     BuiltInParameter,
     CurveLoop,
     Element,
+    ElementIntersectsSolidFilter,
+    ElementMulticategoryFilter,
+    ElementTransformUtils,
     FailureProcessingResult,
     FailureResolutionType,
     FailureSeverity,
     FilteredElementCollector,
     Floor,
     FloorType,
+    GeometryCreationUtilities,
     IFailuresPreprocessor,
     JoinGeometryUtils,
     Level,
+    Line,
     SpatialElementBoundaryLocation,
     SpatialElementBoundaryOptions,
     SpecTypeId,
@@ -47,6 +52,16 @@ COLUMN_CATEGORIES = (
 DEFAULT_HEIGHT_FT = 280 / 30.48
 PROBE_STEP_FT = 3 / 30.48
 FACE_ON_BOUNDARY = int(WallLocationLine.FinishFaceExterior)
+WALL_CENTER = int(WallLocationLine.WallCenterline)
+LAYER_MAX_FT = 5.001 / 30.48
+BEHIND_STEP_FT = 1 / 30.48
+BEHIND_PROBE_SIZE_FT = 0.6 / 30.48
+ALIGN_TOL_FT = 0.05 / 30.48
+HOST_CATEGORIES = List[BuiltInCategory]([
+    BuiltInCategory.OST_Walls,
+    BuiltInCategory.OST_Columns,
+    BuiltInCategory.OST_StructuralColumns,
+])
 
 
 class CladdingFailures(IFailuresPreprocessor):
@@ -179,6 +194,23 @@ def ask_length(prompt, default_value, allow_zero, allow_negative=False):
         forms.alert("Valor inválido: '{}'. Use as unidades do projeto.".format(typed))
 
 
+def ask_layers():
+    while True:
+        typed = forms.ask_for_string(
+            prompt="Camadas de revestimento a ignorar (paredes de até 5 cm entre o ambiente e o osso)",
+            default="0",
+        )
+        if typed is None:
+            return None
+        try:
+            value = int(typed.strip())
+        except ValueError:
+            value = -1
+        if value >= 0:
+            return value
+        forms.alert("Valor inválido: '{}'. Use um número inteiro (0, 1, 2...).".format(typed))
+
+
 def pick_floor_type():
     types = [
         ft for ft in FilteredElementCollector(doc).OfClass(FloorType)
@@ -243,13 +275,69 @@ def wall_top(room, top_height, top_level):
     return top_level.ProjectElevation + top_height - room.Level.ProjectElevation
 
 
-def clad_room(room, wall_type, base_offset, top_height, top_level, summary):
+def probe_solid(point):
+    h = BEHIND_PROBE_SIZE_FT / 2
+    corners = [
+        XYZ(point.X - h, point.Y - h, point.Z - h),
+        XYZ(point.X + h, point.Y - h, point.Z - h),
+        XYZ(point.X + h, point.Y + h, point.Z - h),
+        XYZ(point.X - h, point.Y + h, point.Z - h),
+    ]
+    loop = CurveLoop()
+    for i in range(4):
+        loop.Append(Line.CreateBound(corners[i], corners[(i + 1) % 4]))
+    loops = List[CurveLoop]()
+    loops.Add(loop)
+    return GeometryCreationUtilities.CreateExtrusionGeometry(loops, XYZ.BasisZ, 2 * h)
+
+
+def element_behind(point, exclude_id):
+    collector = (
+        FilteredElementCollector(doc)
+        .WherePasses(ElementMulticategoryFilter(HOST_CATEGORIES))
+        .WhereElementIsNotElementType()
+        .WherePasses(ElementIntersectsSolidFilter(probe_solid(point)))
+    )
+    for element in collector:
+        if element.Id != exclude_id and is_cladding_host(element):
+            return element
+    return None
+
+
+def is_layer(element):
+    return isinstance(element, Wall) and element.Width <= LAYER_MAX_FT
+
+
+def skip_layers(curve, host, inward, layers, probe_z):
+    ignored = 0
+    while ignored < layers and is_layer(host):
+        mid = midpoint(curve)
+        probe = XYZ(mid.X, mid.Y, probe_z) - inward * (host.Width + BEHIND_STEP_FT)
+        behind = element_behind(probe, host.Id)
+        if behind is None:
+            break
+        curve = offset_toward(curve, inward.Negate(), host.Width)
+        host = behind
+        ignored += 1
+    return curve, host, ignored
+
+
+def align_to(wall, target, inward, level_z):
+    location = flatten_to(wall.Location.Curve, level_z)
+    shift = (midpoint(target) - midpoint(location)).DotProduct(inward)
+    if abs(shift) > ALIGN_TOL_FT:
+        ElementTransformUtils.MoveElement(doc, wall.Id, inward * shift)
+
+
+def clad_room(room, wall_type, base_offset, top_height, top_level, layers, summary):
     options = SpatialElementBoundaryOptions()
     options.SpatialElementBoundaryLocation = SpatialElementBoundaryLocation.Finish
     level_z = room.Level.ProjectElevation
     z_test = room.get_BoundingBox(None).Min.Z + 0.5
     min_length = doc.Application.ShortCurveTolerance
     label = room_label(room)
+    unconnected_height = wall_top(room, top_height, top_level) - base_offset
+    probe_z = level_z + base_offset + unconnected_height / 2
 
     for segments in room.GetBoundarySegments(options):
         for segment in segments:
@@ -262,8 +350,10 @@ def clad_room(room, wall_type, base_offset, top_height, top_level, summary):
             if inward is None:
                 summary["failed"] += 1
                 continue
+            curve, host, ignored = skip_layers(curve, host, inward, layers, probe_z)
+            if ignored < layers:
+                summary["no_layer"] += 1
             axis = offset_toward(curve, inward, wall_type.Width / 2)
-            unconnected_height = wall_top(room, top_height, top_level) - base_offset
             t = wall_transaction()
             try:
                 t.Start()
@@ -274,10 +364,16 @@ def clad_room(room, wall_type, base_offset, top_height, top_level, summary):
                 if top_level is not None:
                     wall.get_Parameter(BuiltInParameter.WALL_HEIGHT_TYPE).Set(top_level.Id)
                     wall.get_Parameter(BuiltInParameter.WALL_TOP_OFFSET).Set(top_height)
+                wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM).Set(WALL_CENTER)
                 doc.Regenerate()
                 if wall.Orientation.DotProduct(inward) > 0:
                     wall.Flip()
                 wall.get_Parameter(BuiltInParameter.WALL_KEY_REF_PARAM).Set(FACE_ON_BOUNDARY)
+                doc.Regenerate()
+                if wall.Orientation.DotProduct(inward) > 0:
+                    wall.Flip()
+                    doc.Regenerate()
+                align_to(wall, axis, inward, level_z)
                 try:
                     JoinGeometryUtils.JoinGeometry(doc, wall, host)
                 except Exception:
@@ -346,6 +442,10 @@ if do_walls:
     if wall_type is None:
         forms.alert("Nenhum tipo de parede selecionado.", exitscript=True)
 
+    layers = ask_layers()
+    if layers is None:
+        script.exit()
+
     base_offset = ask_length("Altura inicial / deslocamento da base (unidades do projeto)", 0.0, True)
     if base_offset is None:
         script.exit()
@@ -390,7 +490,7 @@ if do_floor:
     if floor_top is None:
         script.exit()
 
-summary = {"created": 0, "skipped": 0, "failed": 0, "floors": 0, "floor_failed": 0}
+summary = {"created": 0, "skipped": 0, "failed": 0, "no_layer": 0, "floors": 0, "floor_failed": 0}
 group = TransactionGroup(doc, "Revestir ambientes")
 
 try:
@@ -400,7 +500,7 @@ try:
             floor_room(room, floor_type, floor_top, summary)
     if do_walls:
         for room in rooms:
-            clad_room(room, wall_type, base_offset, top_height, top_level, summary)
+            clad_room(room, wall_type, base_offset, top_height, top_level, layers, summary)
     group.Assimilate()
 
     lines = []
@@ -410,6 +510,8 @@ try:
                 summary["created"], summary["skipped"], summary["failed"]
             )
         )
+        if layers:
+            lines.append("{} trechos sem camada para ignorar (parede de até 5 cm).".format(summary["no_layer"]))
     if do_floor:
         lines.append("{} pisos criados.\n{} falhas no piso.".format(
             summary["floors"], summary["floor_failed"]

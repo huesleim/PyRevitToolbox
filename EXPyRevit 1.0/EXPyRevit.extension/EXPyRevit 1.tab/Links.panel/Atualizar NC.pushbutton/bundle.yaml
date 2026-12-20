@@ -1,4 +1,4 @@
 tooltip: |
-  Recarrega a tabela de notas-chave e copia o texto de cada nota-chave para a Descrição do tipo, neste arquivo e em todos os vínculos.
+  Recarrega a tabela de notas-chave e copia o texto de cada nota-chave para a Descrição do tipo, e a própria nota-chave para a Marca de tipo, neste arquivo e em todos os vínculos.
 
   Escolha o .txt da tabela. Os vínculos são abertos, salvos e fechados: não deixe nenhum aberto por outra pessoa.

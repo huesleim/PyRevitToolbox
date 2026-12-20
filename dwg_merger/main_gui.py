@@ -10,7 +10,7 @@ from dwg_merger.pipeline import ConverterNotFoundError, merge_folder
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("DWG Sheet Merger")
+        self.title("Unir DWGs")
         self.geometry("560x420")
         self.resizable(False, False)
 
@@ -20,15 +20,15 @@ class App(tk.Tk):
 
         pad = {"padx": 12, "pady": 6}
 
-        tk.Label(self, text="Folder with source DWGs:").grid(row=0, column=0, sticky="w", **pad)
+        tk.Label(self, text="Pasta com os DWGs das pranchas:").grid(row=0, column=0, sticky="w", **pad)
         tk.Entry(self, textvariable=self.input_folder, width=52).grid(row=1, column=0, **pad)
-        tk.Button(self, text="Browse...", command=self.pick_input_folder).grid(row=1, column=1, **pad)
+        tk.Button(self, text="Procurar...", command=self.pick_input_folder).grid(row=1, column=1, **pad)
 
-        tk.Label(self, text="Save merged DWG as:").grid(row=2, column=0, sticky="w", **pad)
+        tk.Label(self, text="Salvar o DWG unido como:").grid(row=2, column=0, sticky="w", **pad)
         tk.Entry(self, textvariable=self.output_file, width=52).grid(row=3, column=0, **pad)
-        tk.Button(self, text="Browse...", command=self.pick_output_file).grid(row=3, column=1, **pad)
+        tk.Button(self, text="Procurar...", command=self.pick_output_file).grid(row=3, column=1, **pad)
 
-        self.run_button = tk.Button(self, text="Merge", command=self.start_merge, width=20)
+        self.run_button = tk.Button(self, text="Unir", command=self.start_merge, width=20)
         self.run_button.grid(row=4, column=0, columnspan=2, pady=14)
 
         self.progress = ttk.Progressbar(self, length=520, mode="determinate")
@@ -40,15 +40,15 @@ class App(tk.Tk):
         self.after(150, self.poll_queue)
 
     def pick_input_folder(self):
-        folder = filedialog.askdirectory(title="Select folder with source DWGs")
+        folder = filedialog.askdirectory(title="Escolha a pasta com os DWGs das pranchas")
         if folder:
             self.input_folder.set(folder)
 
     def pick_output_file(self):
         path = filedialog.asksaveasfilename(
-            title="Save merged DWG as",
+            title="Salvar o DWG unido como",
             defaultextension=".dwg",
-            filetypes=[("DWG files", "*.dwg")],
+            filetypes=[("Arquivos DWG", "*.dwg")],
         )
         if path:
             self.output_file.set(path)
@@ -63,7 +63,7 @@ class App(tk.Tk):
         input_folder = self.input_folder.get().strip()
         output_file = self.output_file.get().strip()
         if not input_folder or not output_file:
-            messagebox.showwarning("Missing info", "Pick both a source folder and an output file.")
+            messagebox.showwarning("Faltam informações", "Escolha a pasta dos DWGs e o arquivo de saída.")
             return
 
         self.run_button.configure(state="disabled")
@@ -89,7 +89,7 @@ class App(tk.Tk):
         except FileNotFoundError as e:
             self.queue.put(("error", str(e)))
         except Exception as e:
-            self.queue.put(("error", f"Unexpected error: {e}"))
+            self.queue.put(("error", f"Erro inesperado: {e}"))
 
     def poll_queue(self):
         try:
@@ -102,13 +102,13 @@ class App(tk.Tk):
                     self.progress["value"] = index
                     self.write_log(f"[{index}/{total}] {filename}")
                 elif kind == "done":
-                    self.write_log(f"Done. Saved to {item[1]}")
+                    self.write_log(f"Concluído. Salvo em {item[1]}")
                     self.run_button.configure(state="normal")
-                    messagebox.showinfo("Merge complete", f"Saved to:\n{item[1]}")
+                    messagebox.showinfo("União concluída", f"Salvo em:\n{item[1]}")
                 elif kind == "error":
-                    self.write_log(f"Error: {item[1]}")
+                    self.write_log(f"Erro: {item[1]}")
                     self.run_button.configure(state="normal")
-                    messagebox.showerror("Merge failed", item[1])
+                    messagebox.showerror("Falha ao unir", item[1])
         except queue.Empty:
             pass
         self.after(150, self.poll_queue)

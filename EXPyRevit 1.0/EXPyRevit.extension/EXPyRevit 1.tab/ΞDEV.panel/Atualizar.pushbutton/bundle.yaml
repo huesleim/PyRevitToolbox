@@ -1,0 +1,4 @@
+tooltip: |
+  Compara a versão instalada do EXPyRevit com a da pasta do servidor (H:) e, se houver versão nova, roda o INSTALAR.bat e recarrega o pyRevit.
+
+  Feche o DWGMerger antes de atualizar.
