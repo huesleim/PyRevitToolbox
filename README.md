@@ -119,7 +119,7 @@ This panel holds the updater and tools that are still being tested or were retir
 3. In Revit, open the pyRevit settings and add the `EXPyRevit 1.0` folder to the custom extension directories.
 4. Save the settings and reload pyRevit. The **EXPyRevit 1** tab appears in the ribbon.
 
-**Unir DWGs** needs an extra step: download `DWGMerger.zip` from the [Releases](https://github.com/huesleim/PyRevitToolbox/releases) page and extract it into `EXPyRevit 1.0/DWGMerger`, next to the extension. Then install the free [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter), which is not distributed here.
+**Unir DWGs** needs an extra step: build DWG Merger from [dwg_merger](dwg_merger/README.md) and copy `dist/DWGMerger` to `EXPyRevit 1.0/DWGMerger`, next to the extension. Then install the free [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter), which is not distributed here.
 
 **Atualizar** is only for offices that install the extension from a network folder: the installer records that folder in `origem.txt`.
 

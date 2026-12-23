@@ -19,7 +19,7 @@ __pycache__/
 test_input/
 test_output/
 
-# DWG Merger pronto (exe, bibliotecas e ODA): vai numa Release, nao no Git
+# DWG Merger pronto (exe, bibliotecas e ODA): fica fora do Git
 EXPyRevit 1.0/DWGMerger/
 
 # Caminho do servidor, gravado pelo INSTALAR.bat na instalacao
