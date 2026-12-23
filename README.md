@@ -1,5 +1,7 @@
 # PyRevitToolbox
 
+[![tests](https://github.com/huesleim/PyRevitToolbox/actions/workflows/tests.yml/badge.svg)](https://github.com/huesleim/PyRevitToolbox/actions/workflows/tests.yml)
+
 Revit automation tools written in Python with the Autodesk Revit API, packaged as the **EXPyRevit** pyRevit extension. They were built for the day-to-day work of the architecture office I work at, so some rules (file names, parameters, layers) follow that office's standards.
 
 Developed for Revit 2025 with pyRevit (IronPython).
@@ -9,6 +11,8 @@ Developed for Revit 2025 with pyRevit (IronPython).
 - [Tools](#tools)
 - [Installation](#installation)
 - [Repository layout](#repository-layout)
+- [Tests](#tests)
+- [License](#license)
 
 ## Tools
 
@@ -115,6 +119,10 @@ This panel holds the updater and tools that are still being tested or were retir
 3. In Revit, open the pyRevit settings and add the `EXPyRevit 1.0` folder to the custom extension directories.
 4. Save the settings and reload pyRevit. The **EXPyRevit 1** tab appears in the ribbon.
 
+**Unir DWGs** needs an extra step: download `DWGMerger.zip` from the [Releases](https://github.com/huesleim/PyRevitToolbox/releases) page and extract it into `EXPyRevit 1.0/DWGMerger`, next to the extension. Then install the free [ODA File Converter](https://www.opendesign.com/guestfiles/oda_file_converter), which is not distributed here.
+
+**Atualizar** is only for offices that install the extension from a network folder: the installer records that folder in `origem.txt`.
+
 ## Repository layout
 
 - `EXPyRevit 1.0/EXPyRevit.extension`: the pyRevit extension
@@ -122,3 +130,19 @@ This panel holds the updater and tools that are still being tested or were retir
 - `dwg_merger`: source code of DWG Merger
 - `icon`: icon sources
 - `docs/gifs`: tool animations
+- `tests`: tests of the code that does not depend on Revit
+
+## Tests
+
+The geometry behind **Separar croqui** lives in `lib/sketch_geometry.py`, with no Revit imports, so it can be tested on any computer:
+
+```
+pip install pytest
+pytest
+```
+
+GitHub Actions runs the same tests on every push.
+
+## License
+
+[MIT](LICENSE)

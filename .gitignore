@@ -17,3 +17,12 @@ __pycache__/
 
 # Modelos Revit/DWG de teste: ficam so no computador
 test_input/
+test_output/
+
+# DWG Merger pronto (exe, bibliotecas e ODA): vai numa Release, nao no Git
+EXPyRevit 1.0/DWGMerger/
+
+# Caminho do servidor, gravado pelo INSTALAR.bat na instalacao
+origem.txt
+
+.pytest_cache/

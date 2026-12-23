@@ -7,13 +7,13 @@ from System.Diagnostics import Process, ProcessStartInfo
 from pyrevit import forms, script
 from pyrevit.loader import sessionmgr
 
-SOURCE_DIR = u"H:\\Drives compartilhados\\Servidor - Produção\\04-EQUIPE\\HUESLEI\\EXPyRevit"
 INSTALLER = "INSTALAR.bat"
 VERSION_FILE = "versao.txt"
 EXTENSION_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+SOURCE_FILE = os.path.join(EXTENSION_DIR, "origem.txt")
 
 
-def read_version(path):
+def read_text(path):
     try:
         with io.open(path, encoding="utf-8-sig") as f:
             return f.read().strip() or None
@@ -21,11 +21,15 @@ def read_version(path):
         return None
 
 
+SOURCE_DIR = read_text(SOURCE_FILE)
+
+
 def find_source_version_file():
     patterns = [
         os.path.join(SOURCE_DIR, VERSION_FILE),
         os.path.join(SOURCE_DIR, "*.extension", VERSION_FILE),
         os.path.join(SOURCE_DIR, "*", "*.extension", VERSION_FILE),
+        os.path.join(SOURCE_DIR, "*", "*", "*.extension", VERSION_FILE),
     ]
     for pattern in patterns:
         matches = glob.glob(pattern)
@@ -42,6 +46,12 @@ def run_installer(bat_path):
     process.WaitForExit()
 
 
+if not SOURCE_DIR:
+    forms.alert(
+        "Não sei de onde atualizar.\n\nRode uma vez o {} que está na pasta do servidor.".format(INSTALLER),
+        exitscript=True,
+    )
+
 if not os.path.isdir(SOURCE_DIR):
     forms.alert(
         "Pasta de origem indisponível. O H: está conectado?\n\n{}".format(SOURCE_DIR),
@@ -49,7 +59,7 @@ if not os.path.isdir(SOURCE_DIR):
     )
 
 source_version_file = find_source_version_file()
-available = read_version(source_version_file) if source_version_file else None
+available = read_text(source_version_file) if source_version_file else None
 if available is None:
     forms.alert(
         "Não achei o {} na pasta de origem.\n\n{}".format(VERSION_FILE, SOURCE_DIR),
@@ -57,7 +67,7 @@ if available is None:
     )
 
 local_version_file = os.path.join(EXTENSION_DIR, VERSION_FILE)
-installed = read_version(local_version_file)
+installed = read_text(local_version_file)
 if installed == available:
     forms.alert("Você já está na versão {}.".format(installed), exitscript=True)
 
@@ -74,11 +84,11 @@ if not os.path.isfile(bat_path):
 
 run_installer(bat_path)
 
-if read_version(local_version_file) != available:
+if read_text(local_version_file) != available:
     forms.alert(
         "A atualização não terminou: a versão instalada continua {}.\n\n"
         "Se o DWGMerger estiver aberto, feche e clique de novo em Atualizar.".format(
-            read_version(local_version_file) or "desconhecida"
+            read_text(local_version_file) or "desconhecida"
         ),
         exitscript=True,
     )
